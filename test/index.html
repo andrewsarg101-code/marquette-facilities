@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Facility Request (TEST)</title>
+<style>
+  :root { --accent: #3f51b5; --ok: #1b7f3b; --okbg: #e7f6ec; --bad: #b3261e; --badbg: #fdecea; --muted: #5f6368; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+         background: #f4f5fb; color: #202124; line-height: 1.45; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
+  .card { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 16px;
+          box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  h1 { font-size: 1.5rem; margin: 0 0 6px; }
+  h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  p.lead { margin: 0; color: var(--muted); }
+  label { display: block; font-weight: 600; margin: 14px 0 6px; font-size: .95rem; }
+  label .opt { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=email], input[type=tel], input[type=number], input[type=date], input[type=time], textarea {
+    width: 100%; padding: 10px 12px; font-size: 1rem; border: 1px solid #c7c9d1; border-radius: 8px; background: #fff; font-family: inherit; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  textarea { min-height: 80px; resize: vertical; }
+  .row { display: flex; gap: 12px; }
+  .row > div { flex: 1; min-width: 0; }
+  .spaces { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+  .space { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid #c7c9d1;
+           border-radius: 8px; cursor: pointer; font-weight: 400; margin: 0; }
+  .space input { width: 18px; height: 18px; margin: 0; }
+  .space.entire { grid-column: 1 / -1; font-weight: 600; }
+  .space.disabled { opacity: .45; cursor: default; }
+  .status { margin-top: 16px; padding: 12px 14px; border-radius: 8px; font-size: .95rem; background: #eef0f6; color: var(--muted); }
+  .status.ok { background: var(--okbg); color: var(--ok); font-weight: 600; }
+  .status.bad { background: var(--badbg); color: var(--bad); }
+  .status.bad strong { display: block; margin-bottom: 4px; }
+  .status ul { margin: 6px 0 0; padding-left: 20px; }
+  .day { margin-top: 12px; font-size: .92rem; }
+  .day h3 { font-size: .92rem; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+  .day ul { list-style: none; margin: 0; padding: 0; }
+  .day li { padding: 6px 0; border-top: 1px solid #eceef3; display: flex; gap: 10px; flex-wrap: wrap; }
+  .day li:first-child { border-top: 0; }
+  .day .t { font-variant-numeric: tabular-nums; min-width: 150px; }
+  .day .pending { color: #8a6d00; font-size: .85rem; }
+  button { width: 100%; margin-top: 18px; padding: 14px; font-size: 1.05rem; font-weight: 600; color: #fff;
+           background: var(--accent); border: 0; border-radius: 8px; cursor: pointer; }
+  button:disabled { background: #a8aed6; cursor: not-allowed; }
+  .durations { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+  .durations .lbl { font-size: .9rem; color: var(--muted); }
+  button.dur { width: auto; margin: 0; padding: 7px 14px; font-size: .9rem; font-weight: 600; color: var(--accent);
+               background: #fff; border: 1px solid var(--accent); border-radius: 999px; }
+  button.dur.active { color: #fff; background: var(--accent); }
+  button.dur:disabled { color: #a8aed6; border-color: #c7c9d1; background: #fff; }
+  .error { color: var(--bad); margin-top: 10px; font-size: .95rem; }
+  .muted { color: var(--muted); font-size: .9rem; }
+  a { color: var(--accent); }
+  .hidden { display: none; }
+  .msg { padding: 12px 14px; border-radius: 8px; }
+  .msg.ok { background: var(--okbg); color: var(--ok); font-weight: 600; }
+  .msg.bad { background: var(--badbg); color: var(--bad); }
+  .msg.note { background: #fff6e0; color: #6b5200; }
+  .details { background: #f4f5fb; border-radius: 8px; padding: 14px 16px; margin: 0 0 14px; }
+  .details div { margin: 2px 0; }
+  button.danger { background: var(--bad); }
+  .guidelines ul { margin: 10px 0 14px; padding-left: 20px; }
+  .guidelines li { margin: 8px 0; }
+  .guidelines p { margin: 0; }
+  .guidelines .ref { color: var(--muted); font-size: .9rem; }
+  .upcoming summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; }
+  .upcoming h3 { font-size: .92rem; margin: 14px 0 4px; color: var(--muted); }
+  .testbar { background: #fff6e0; color: #6b5200; text-align: center; padding: 8px; font-size: .9rem; font-weight: 600; }
+  .hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+  @media (max-width: 480px) { .row { flex-direction: column; gap: 0; } }
+</style>
+</head>
+<body>
+<div class="testbar">TEST VERSION – bookings made here are real. Use dates far in the future and delete them afterwards.</div>
+<div class="wrap">
+  <div class="card">
+    <h1 id="title">Facility Request</h1>
+    <p class="lead" id="lead"></p>
+  </div>
+
+  <div class="card" id="loading">Loading…</div>
+
+  <div class="card hidden" id="codeCard">
+    <h2>Enter the ward access code</h2>
+    <p class="muted">This booking page is for our ward. If you don't have the code, please contact a member of the bishopric.</p>
+    <form id="codeForm" novalidate>
+      <label for="accessCode">Access code</label>
+      <input type="text" id="accessCode" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <button type="submit" id="codeBtn">Continue</button>
+      <div class="error hidden" id="codeError"></div>
+    </form>
+  </div>
+
+  <div class="card guidelines hidden" id="guidelines">
+    <h2>Before you request</h2>
+    <p class="muted">Our meetinghouse is used under the Church's policies in the General Handbook. Please read these before you submit a request.</p>
+    <ul>
+      <li><strong>Church meetings and activities come first.</strong> If a request conflicts with a Church meeting or activity, the Church use takes priority.</li>
+      <li><strong>A responsible adult must be there the whole time.</strong> You're responsible for any damage, and for cleaning up and leaving every room the way you found it.</li>
+      <li><strong>Monday nights:</strong> the building is closed after 6:00 p.m. on Mondays, and receptions can't be held then. A family may still request a Monday-night family activity.</li>
+      <li><strong>Chapel:</strong> activities there should fit its purpose as a place of worship.</li>
+      <li><strong>Kitchen:</strong> use it to serve food and keep it warm or cold. In the U.S., food is generally prepared somewhere else and brought in.</li>
+      <li><strong>Not allowed:</strong> selling, promoting a business, or fundraising; paid lessons or services (private piano or organ lessons are fine); renting the building for weddings or wedding events; homeschooling or childcare; political meetings or campaigning; overnight stays or camping; firearms or other weapons.</li>
+      <li><strong>Community and nonprofit groups</strong> need approval from Church leaders, and may need a signed use agreement and proof of insurance. Please talk with a member of the bishopric before you submit.</li>
+    </ul>
+    <p>Read the full policies in the <a href="https://www.churchofjesuschrist.org/study/manual/general-handbook/35?lang=eng" target="_blank" rel="noopener">General Handbook, chapter 35</a>, section 35.5, "Policies on Using Church Meetinghouses." Monday nights are covered in <a href="https://www.churchofjesuschrist.org/study/manual/general-handbook/20-activities?lang=eng" target="_blank" rel="noopener">section 20.5.3</a>.</p>
+    <p class="ref" style="margin-top:10px">Questions? Contact a member of the bishopric.</p>
+  </div>
+
+  <details class="card upcoming hidden" id="upcomingCard">
+    <summary>Upcoming reservations (next 2 weeks)</summary>
+    <div class="day" id="upcomingList"></div>
+  </details>
+
+  <div class="card hidden" id="cancelCard">
+    <div id="cancelBody"></div>
+  </div>
+
+  <form id="form" class="hidden" novalidate>
+    <div class="card">
+      <h2>1. When and where</h2>
+      <label for="date">Date</label>
+      <input type="date" id="date" required>
+      <div class="row">
+        <div><label for="start">Start time <span class="opt">(include setup)</span></label><input type="time" id="start" step="300" required></div>
+        <div><label for="end">End time <span class="opt">(include cleanup)</span></label><input type="time" id="end" required></div>
+      </div>
+      <div class="durations" id="durations">
+        <span class="lbl">Quick length:</span>
+        <button type="button" class="dur" data-min="30">30 min</button>
+        <button type="button" class="dur" data-min="60">1 hour</button>
+        <button type="button" class="dur" data-min="120">2 hours</button>
+        <button type="button" class="dur" data-min="180">3 hours</button>
+        <button type="button" class="dur" data-allday="1">All day</button>
+      </div>
+      <label>Space(s)</label>
+      <div class="spaces" id="spaces"></div>
+
+      <div class="status" id="status">Pick a date, times, and space(s) to check availability.</div>
+
+      <div class="day hidden" id="day">
+        <h3 id="dayTitle">Already reserved this day</h3>
+        <ul id="dayList"></ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. About your event</h2>
+      <label for="event">Event name / purpose</label>
+      <input type="text" id="event" maxlength="200" required>
+      <label for="org">Organization / group / family</label>
+      <input type="text" id="org" maxlength="200" required>
+      <label for="attendance">Expected attendance <span class="opt">(optional)</span></label>
+      <input type="number" id="attendance" min="1" inputmode="numeric">
+      <label for="notes">Setup needs, equipment, or other notes <span class="opt">(optional)</span></label>
+      <textarea id="notes" maxlength="2000"></textarea>
+    </div>
+
+    <div class="card">
+      <h2>3. Your contact info</h2>
+      <label for="name">Your name</label>
+      <input type="text" id="name" maxlength="200" autocomplete="name" required>
+      <label for="email">Email</label>
+      <input type="email" id="email" maxlength="200" autocomplete="email" required>
+      <label for="phone">Phone</label>
+      <input type="tel" id="phone" maxlength="50" autocomplete="tel" required>
+      <div class="hp" aria-hidden="true">
+        <label for="hpfield">Do not fill this in</label>
+        <input type="text" id="hpfield" name="hpfield" tabindex="-1" autocomplete="off">
+      </div>
+
+      <button type="submit" id="submit" disabled>Submit request</button>
+      <div class="error hidden" id="formError"></div>
+    </div>
+  </form>
+
+  <div class="card hidden" id="done">
+    <h2 id="doneTitle">Request submitted</h2>
+    <p id="doneMsg"></p>
+    <p class="muted">A confirmation email is on its way. It includes a link you can use if you need to cancel.</p>
+    <button type="button" id="another">Make another request</button>
+  </div>
+</div>
+
+<script>
+  // ============ Paste your Web app URL (ends in /exec) between the quotes ============
+  const API_URL = 'PASTE_YOUR_TEST_DEPLOYMENT_URL_HERE';
+  // ===================================================================================
+
+  const $ = id => document.getElementById(id);
+
+  // Talks to the Apps Script without sending any Google sign-in (credentials: 'omit'),
+  // so being signed into several Google accounts can't break the page.
+  const CODE_KEY = 'mqtward-access-code';
+  let ACCESS = '';
+  try { ACCESS = localStorage.getItem(CODE_KEY) || ''; } catch (e) {}
+  function saveCode(c) { try { if (c) localStorage.setItem(CODE_KEY, c); else localStorage.removeItem(CODE_KEY); } catch (e) {} }
+
+  function api(fn, args) {
+    return fetch(API_URL, { method: 'POST', credentials: 'omit', body: JSON.stringify({ fn: fn, args: args || [], code: ACCESS }) })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(r => {
+        if (r && r.locked) { const e = new Error('locked'); e.locked = r.locked; e.churchName = r.churchName; throw e; }
+        if (!r || r.error) throw new Error((r && r.error) || 'No response');
+        return r.result;
+      });
+  }
+
+  // Same calling style the page used inside Apps Script, now over the web.
+  const google = { script: { get run() {
+    let ok = () => {}, fail = () => {};
+    const runner = {
+      withSuccessHandler(f) { ok = f; return runner; },
+      withFailureHandler(f) { fail = f; return runner; },
+    };
+    ['getDaySchedule', 'checkAvailability', 'submitRequest', 'cancelInfo', 'cancelByToken'].forEach(fn => {
+      runner[fn] = (...args) => { api(fn, args).then(r => ok(r), e => { if (e.locked) { lockPage(e.locked); } else { fail(e); } }); };
+    });
+    return runner;
+  } } };
+
+  const cancelToken = new URLSearchParams(location.search).get('cancel');
+  let started = false;
+
+  function boot() {
+    api('config').then(APP => {
+      ['loading', 'codeCard'].forEach(id => $(id).classList.add('hidden'));
+      if (cancelToken) { startCancel(APP, cancelToken); return; }
+      ['guidelines', 'form'].forEach(id => $(id).classList.remove('hidden'));
+      if (!started) { started = true; startBooking(APP); }
+      loadUpcoming();
+    }).catch(e => {
+      if (e.locked && cancelToken) { $('loading').classList.add('hidden'); startCancel({ churchName: e.churchName }, cancelToken); return; }
+      if (e.locked) { lockPage(e.locked, e.churchName); return; }
+      $('loading').classList.remove('hidden');
+      $('loading').textContent = 'Sorry, the booking page couldn\'t load. Please refresh, or contact the church office.';
+      resetCodeButton();
+    });
+  }
+  boot();
+
+  // ---------------------------------------------------------------- access code
+  function resetCodeButton() { $('codeBtn').disabled = false; $('codeBtn').textContent = 'Continue'; }
+
+  function lockPage(reason, churchName) {
+    if (churchName) {
+      document.title = churchName + ' – Facility Request';
+      $('title').textContent = churchName + ' Facility Request';
+    }
+    ['loading', 'guidelines', 'upcomingCard', 'form', 'done'].forEach(id => $(id).classList.add('hidden'));
+    $('codeCard').classList.remove('hidden');
+    const msgs = {
+      wrong: 'That code didn\'t work. Please check it and try again. If the code recently changed, enter the new one.',
+      paused: 'Too many incorrect codes were entered recently. Please try again in 15 minutes.',
+    };
+    const err = $('codeError');
+    if (msgs[reason]) { err.textContent = msgs[reason]; err.classList.remove('hidden'); } else { err.classList.add('hidden'); }
+    if (reason === 'wrong') saveCode('');
+    resetCodeButton();
+    $('accessCode').focus();
+  }
+
+  $('codeForm').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const c = $('accessCode').value.trim();
+    if (!c) { $('codeError').textContent = 'Please enter the access code.'; $('codeError').classList.remove('hidden'); return; }
+    ACCESS = c; saveCode(c);
+    $('codeBtn').disabled = true; $('codeBtn').textContent = 'Checking…';
+    boot();
+  });
+
+  // ---------------------------------------------------------------- upcoming reservations
+  function loadUpcoming() {
+    api('upcoming').then(items => {
+      const box = $('upcomingList'); box.innerHTML = '';
+      if (!items.length) { box.textContent = 'Nothing is reserved in the next two weeks.'; }
+      let day = '', ul = null;
+      items.forEach(it => {
+        if (it.day !== day) {
+          day = it.day;
+          const h = document.createElement('h3'); h.textContent = day; box.appendChild(h);
+          ul = document.createElement('ul'); box.appendChild(ul);
+        }
+        const li = document.createElement('li');
+        const t = document.createElement('span'); t.className = 't'; t.textContent = it.when;
+        const s = document.createElement('span'); s.textContent = it.spaces;
+        li.appendChild(t); li.appendChild(s);
+        if (it.pending) { const p = document.createElement('span'); p.className = 'pending'; p.textContent = 'pending'; li.appendChild(p); }
+        ul.appendChild(li);
+      });
+      $('upcomingCard').classList.remove('hidden');
+    }).catch(e => { if (e.locked) lockPage(e.locked); });
+  }
+
+  // ---------------------------------------------------------------- cancel a reservation
+  function msg(kind, text) { const p = document.createElement('p'); p.className = 'msg ' + kind; p.textContent = text; return p; }
+
+  function startCancel(APP, token) {
+    document.title = APP.churchName + ' – Cancel Reservation';
+    $('title').textContent = 'Cancel reservation';
+    $('lead').textContent = APP.churchName;
+    $('cancelCard').classList.remove('hidden');
+    const body = $('cancelBody');
+    body.textContent = 'Looking up your reservation…';
+    google.script.run
+      .withSuccessHandler(info => {
+        body.innerHTML = '';
+        if (!info.found) {
+          body.appendChild(msg('bad', 'We couldn\'t find this reservation. Please open the link again from your email, or contact the church office.'));
+          return;
+        }
+        const det = document.createElement('div'); det.className = 'details';
+        [info.event, info.when, info.spaces, info.org].forEach((text, i) => {
+          const d = document.createElement('div');
+          if (i === 0) { const s = document.createElement('strong'); s.textContent = text; d.appendChild(s); } else { d.textContent = text; }
+          det.appendChild(d);
+        });
+        body.appendChild(det);
+        if (info.problem) { body.appendChild(msg('note', info.problem)); return; }
+
+        const ask = document.createElement('p');
+        ask.textContent = 'Are you sure you want to cancel this reservation? The time will be released so others can book it.';
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'danger';
+        btn.textContent = 'Yes, cancel my reservation';
+        const result = document.createElement('div');
+        body.appendChild(ask); body.appendChild(btn); body.appendChild(result);
+        const reset = () => { btn.disabled = false; btn.textContent = 'Yes, cancel my reservation'; };
+        btn.addEventListener('click', () => {
+          btn.disabled = true; btn.textContent = 'Cancelling…'; result.innerHTML = '';
+          google.script.run
+            .withSuccessHandler(r => {
+              result.appendChild(msg(r.ok ? 'ok' : 'bad', r.message));
+              if (r.ok) { ask.remove(); btn.remove(); } else { reset(); }
+            })
+            .withFailureHandler(() => { result.appendChild(msg('bad', 'Something went wrong. Please try again or contact the church office.')); reset(); })
+            .cancelByToken(token);
+        });
+      })
+      .withFailureHandler(() => { body.innerHTML = ''; body.appendChild(msg('bad', 'Something went wrong looking up this reservation. Please refresh the page.')); })
+      .cancelInfo(token);
+  }
+
+  // ---------------------------------------------------------------- booking form
+  function startBooking(APP) {
+  let checkTimer = null, checkSeq = 0, lastDate = '', available = false, checkFailed = false;
+
+  // ---------- page setup ----------
+  document.title = APP.churchName + ' – Facility Request';
+  $('title').textContent = APP.churchName + ' Facility Request';
+  $('lead').textContent = 'Request all or part of the building. Availability is checked as you go' +
+    (APP.requireApproval ? '; requests are reviewed before they are confirmed.' : '.');
+
+  const minDay = new Date(); minDay.setDate(minDay.getDate() + APP.minNoticeDays);
+  $('date').min = minDay.getFullYear() + '-' + String(minDay.getMonth() + 1).padStart(2, '0') + '-' + String(minDay.getDate()).padStart(2, '0');
+
+  function addSpace(name, isEntire) {
+    const lab = document.createElement('label');
+    lab.className = 'space' + (isEntire ? ' entire' : '');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.value = name; cb.name = 'space';
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(name));
+    $('spaces').appendChild(lab);
+    cb.addEventListener('change', () => { if (isEntire) toggleEntire(cb.checked); scheduleCheck(); });
+  }
+  addSpace(APP.entire, true);
+  APP.spaces.forEach(s => addSpace(s, false));
+
+  function toggleEntire(on) {
+    document.querySelectorAll('.space:not(.entire)').forEach(lab => {
+      const cb = lab.querySelector('input');
+      if (on) cb.checked = false;
+      cb.disabled = on;
+      lab.classList.toggle('disabled', on);
+    });
+  }
+
+  ['date', 'start', 'end'].forEach(id => {
+    $(id).addEventListener('change', scheduleCheck);
+    $(id).addEventListener('input', scheduleCheck);
+  });
+
+  // ---------- quick length buttons (set end time from start time) ----------
+  // "All day" fills in these times. Change them to your building hours if you like, e.g. '07:00' and '22:00'.
+  const ALL_DAY = { start: '00:00', end: '23:59' };
+  const LAST_MIN = 23 * 60 + 59;
+  const toMin = t => { const p = t.split(':').map(Number); return p[0] * 60 + p[1]; };
+  const toTime = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const durButtons = Array.from(document.querySelectorAll('button.dur'));
+  let allDay = false, lastStart = '', wasAllDay = false;
+
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  durButtons.forEach(btn => btn.addEventListener('click', () => {
+    if (btn.dataset.allday) {
+      let s = ALL_DAY.start;
+      if ($('date').value === todayStr()) {          // today: start from now instead of a time that's passed
+        const now = new Date();
+        const nowMin = Math.ceil((now.getHours() * 60 + now.getMinutes() + 1) / 5) * 5;
+        if (nowMin >= toMin(ALL_DAY.end)) { setStatus('bad', 'It\'s too late to book the rest of today.'); return; }
+        if (nowMin > toMin(s)) s = toTime(nowMin);
+      }
+      $('start').value = s;
+      $('end').value = ALL_DAY.end;
+      allDay = true; lastStart = s;
+    } else {
+      if (!$('start').value) { $('start').focus(); return; }
+      const end = toMin($('start').value) + Number(btn.dataset.min);
+      if (end > LAST_MIN) { setStatus('bad', 'That would run past midnight. Please choose an earlier start time.'); return; }
+      $('end').value = toTime(end);
+      allDay = false;
+    }
+    scheduleCheck();
+    updateDurations();
+  }));
+
+  function updateDurations() {
+    const s = $('start').value, e = $('end').value;
+    durButtons.forEach(btn => {
+      if (btn.dataset.allday) { btn.classList.toggle('active', allDay); return; }
+      const mins = Number(btn.dataset.min);
+      btn.disabled = !!s && toMin(s) + mins > LAST_MIN;
+      btn.classList.toggle('active', !allDay && !!s && !!e && toMin(e) - toMin(s) === mins);
+    });
+  }
+  ['start', 'end'].forEach(id => {
+    $(id).addEventListener('input', () => { allDay = false; updateDurations(); }); // typed by the person
+    $(id).addEventListener('change', updateDurations);
+  });
+
+  // Changing the start time keeps the chosen length (e.g. still 1 hour);
+  // after "All day", the end time stays put instead.
+  $('start').addEventListener('focus', () => { lastStart = $('start').value; wasAllDay = allDay; });
+  $('start').addEventListener('change', () => {
+    const s = $('start').value, e = $('end').value;
+    if (lastStart && s && e && !wasAllDay) {
+      const len = toMin(e) - toMin(lastStart);
+      const newEnd = toMin(s) + len;
+      if (len > 0 && newEnd <= LAST_MIN) { $('end').value = toTime(newEnd); scheduleCheck(); }
+    }
+    lastStart = s; wasAllDay = false;
+    updateDurations();
+  });
+
+  // ---------- live availability ----------
+  function selectedSpaces() {
+    return Array.from(document.querySelectorAll('input[name=space]:checked')).map(cb => cb.value);
+  }
+
+  function slotData() {
+    return { date: $('date').value, start: $('start').value, end: $('end').value, spaces: selectedSpaces() };
+  }
+
+  function scheduleCheck() {
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(runCheck, 350);
+  }
+
+  function runCheck() {
+    const d = slotData();
+    if (d.date && d.date !== lastDate) { lastDate = d.date; loadDay(d.date); }
+    if (!d.date) $('day').classList.add('hidden');
+
+    available = false; checkFailed = false; updateSubmit();
+    if (!d.date || !d.start || !d.end || !d.spaces.length) {
+      setStatus('', 'Pick a date, times, and space(s) to check availability.');
+      return;
+    }
+    if (d.end <= d.start) { setStatus('bad', 'The end time must be later than the start time.'); return; }
+
+    const mySeq = ++checkSeq;
+    setStatus('', 'Checking availability…');
+    google.script.run
+      .withSuccessHandler(r => {
+        if (mySeq !== checkSeq) return; // a newer check is running
+        if (r.problem) { setStatus('bad', r.problem); return; }
+        if (r.ok) {
+          available = true;
+          setStatus('ok', '✓ Available' + (APP.bufferMinutes ? ' (including a ' + APP.bufferMinutes + '-minute buffer)' : ''));
+        } else {
+          setStatus('bad', 'That time conflicts with an existing reservation. Please choose a different time or space.', r.conflicts);
+        }
+        updateSubmit();
+      })
+      .withFailureHandler(() => {
+        if (mySeq !== checkSeq) return;
+        checkFailed = true; // let them submit; the server checks again on submit
+        setStatus('', 'Couldn\'t check availability right now. You can still submit; we\'ll check when you do.');
+        updateSubmit();
+      })
+      .checkAvailability(d);
+  }
+
+  function loadDay(date) {
+    google.script.run.withSuccessHandler(items => {
+      if (date !== $('date').value) return;
+      const list = $('dayList'); list.innerHTML = '';
+      const p = date.split('-').map(Number);
+      $('dayTitle').textContent = 'Already reserved on ' +
+        new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+      if (!items.length) {
+        const li = document.createElement('li'); li.textContent = 'Nothing yet. The whole building is open.'; list.appendChild(li);
+      }
+      items.forEach(it => {
+        const li = document.createElement('li');
+        const t = document.createElement('span'); t.className = 't'; t.textContent = it.when;
+        const s = document.createElement('span'); s.textContent = it.spaces;
+        li.appendChild(t); li.appendChild(s);
+        if (it.pending) { const pd = document.createElement('span'); pd.className = 'pending'; pd.textContent = 'pending'; li.appendChild(pd); }
+        list.appendChild(li);
+      });
+      $('day').classList.remove('hidden');
+    }).getDaySchedule(date);
+  }
+
+  function setStatus(kind, msg, conflicts) {
+    const box = $('status');
+    box.className = 'status' + (kind ? ' ' + kind : '');
+    box.innerHTML = '';
+    if (conflicts && conflicts.length) {
+      const strong = document.createElement('strong'); strong.textContent = msg; box.appendChild(strong);
+      box.appendChild(document.createTextNode('Already reserved:'));
+      const ul = document.createElement('ul');
+      conflicts.forEach(c => { const li = document.createElement('li'); li.textContent = c; ul.appendChild(li); });
+      box.appendChild(ul);
+    } else {
+      box.textContent = msg;
+    }
+  }
+
+  function updateSubmit() { $('submit').disabled = !(available || checkFailed); }
+
+  // ---------- submit ----------
+  $('form').addEventListener('submit', ev => {
+    ev.preventDefault();
+    $('formError').classList.add('hidden');
+    if (!$('form').reportValidity()) return;
+    if (!selectedSpaces().length) { showError('Please choose at least one space.'); return; }
+
+    const data = Object.assign(slotData(), {
+      event: $('event').value, org: $('org').value, attendance: $('attendance').value, notes: $('notes').value,
+      name: $('name').value, email: $('email').value, phone: $('phone').value,
+      website: $('hpfield').value, ticket: APP.ticket,
+    });
+    const btn = $('submit');
+    btn.disabled = true; btn.textContent = 'Submitting…';
+    google.script.run
+      .withSuccessHandler(r => {
+        btn.textContent = 'Submit request';
+        if (r.ok) {
+          $('form').classList.add('hidden');
+          $('done').classList.remove('hidden');
+          loadUpcoming();
+          $('doneTitle').textContent = r.status === 'Pending' ? 'Request received' : 'You\'re booked!';
+          $('doneMsg').textContent = (r.status === 'Pending'
+            ? 'We\'ve placed a hold on the calendar for ' + r.when + '. We\'ll email you once it has been reviewed.'
+            : 'Your reservation for ' + r.when + ' is confirmed.');
+          window.scrollTo(0, 0);
+        } else {
+          if (r.conflicts && r.conflicts.length) {
+            available = false;
+            setStatus('bad', r.problem, r.conflicts);
+            $('status').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } else {
+            showError(r.problem);
+          }
+          updateSubmit();
+        }
+      })
+      .withFailureHandler(err => {
+        btn.textContent = 'Submit request';
+        updateSubmit();
+        showError('Something went wrong submitting your request. Please try again.');
+      })
+      .submitRequest(data);
+  });
+
+  function showError(msg) { const e = $('formError'); e.textContent = msg; e.classList.remove('hidden'); }
+
+  $('another').addEventListener('click', () => {
+    ['date', 'start', 'end', 'event', 'notes', 'attendance'].forEach(id => $(id).value = '');
+    document.querySelectorAll('input[name=space]').forEach(cb => cb.checked = false);
+    toggleEntire(false);
+    lastDate = ''; lastStart = ''; allDay = false; updateDurations(); $('day').classList.add('hidden');
+    available = false; checkFailed = false; updateSubmit();
+    setStatus('', 'Pick a date, times, and space(s) to check availability.');
+    $('done').classList.add('hidden'); $('form').classList.remove('hidden');
+    window.scrollTo(0, 0);
+  });
+  } // end startBooking
+</script>
+</body>
+</html>
