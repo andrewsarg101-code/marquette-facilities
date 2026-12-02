@@ -63,6 +63,10 @@
   .details { background: #f4f5fb; border-radius: 8px; padding: 14px 16px; margin: 0 0 14px; }
   .details div { margin: 2px 0; }
   button.danger { background: var(--bad); }
+  .guidelines ul { margin: 10px 0 14px; padding-left: 20px; }
+  .guidelines li { margin: 8px 0; }
+  .guidelines p { margin: 0; }
+  .guidelines .ref { color: var(--muted); font-size: .9rem; }
   .hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
   @media (max-width: 480px) { .row { flex-direction: column; gap: 0; } }
 </style>
@@ -76,6 +80,22 @@
   </div>
 
   <div class="card" id="loading">Loading…</div>
+
+  <div class="card guidelines hidden" id="guidelines">
+    <h2>Before you request</h2>
+    <p class="muted">Our meetinghouse is used under the Church's policies in the General Handbook. Please read these before you submit a request.</p>
+    <ul>
+      <li><strong>Church meetings and activities come first.</strong> If a request conflicts with a Church meeting or activity, the Church use takes priority.</li>
+      <li><strong>A responsible adult must be there the whole time.</strong> You're responsible for any damage, and for cleaning up and leaving every room the way you found it.</li>
+      <li><strong>Monday nights:</strong> the building is closed after 6:00 p.m. on Mondays, and receptions can't be held then. A family may still request a Monday-night family activity.</li>
+      <li><strong>Chapel:</strong> activities there should fit its purpose as a place of worship.</li>
+      <li><strong>Kitchen:</strong> use it to serve food and keep it warm or cold. In the U.S., food is generally prepared somewhere else and brought in.</li>
+      <li><strong>Not allowed:</strong> selling, promoting a business, or fundraising; paid lessons or services (private piano or organ lessons are fine); renting the building for weddings or wedding events; homeschooling or childcare; political meetings or campaigning; overnight stays or camping; firearms or other weapons.</li>
+      <li><strong>Community and nonprofit groups</strong> need approval from Church leaders, and may need a signed use agreement and proof of insurance. Please talk with a member of the bishopric before you submit.</li>
+    </ul>
+    <p>Read the full policies in the <a href="https://www.churchofjesuschrist.org/study/manual/general-handbook/35?lang=eng" target="_blank" rel="noopener">General Handbook, chapter 35</a>, section 35.5, "Policies on Using Church Meetinghouses." Monday nights are covered in <a href="https://www.churchofjesuschrist.org/study/manual/general-handbook/20-activities?lang=eng" target="_blank" rel="noopener">section 20.5.3</a>.</p>
+    <p class="ref" style="margin-top:10px">Questions? Contact a member of the bishopric.</p>
+  </div>
 
   <div class="card hidden" id="cancelCard">
     <div id="cancelBody"></div>
@@ -179,7 +199,7 @@
   api('config').then(APP => {
     $('loading').classList.add('hidden');
     if (cancelToken) { startCancel(APP, cancelToken); }
-    else { $('form').classList.remove('hidden'); startBooking(APP); }
+    else { $('guidelines').classList.remove('hidden'); $('form').classList.remove('hidden'); startBooking(APP); }
   }).catch(() => {
     $('loading').textContent = 'Sorry, the booking page couldn\'t load. Please refresh, or contact the church office.';
   });
