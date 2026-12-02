@@ -2,7 +2,7 @@
 
 The booking page for reserving all or part of the meetinghouse, served by GitHub Pages.
 
-- **Live page:** https://andrewsarg101-code.github.io/marquette-facilities/ (later https://book.mqtward.org/)
+- **Live page:** https://andrewsarg101-code.github.io/marquette-facilities/ (later https://booking.mqtward.org/)
 - **How it works:** `index.html` is a static page. It sends requests to a Google Apps Script web app
   (the `API_URL` near the top of the script in `index.html`), which checks the Facility Reservations
   Google Calendar, places holds, logs requests to a private Google Sheet, and sends the emails.
