@@ -67,8 +67,25 @@
   .guidelines li { margin: 8px 0; }
   .guidelines p { margin: 0; }
   .guidelines .ref { color: var(--muted); font-size: .9rem; }
-  .upcoming summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; }
-  .upcoming h3 { font-size: .92rem; margin: 14px 0 4px; color: var(--muted); }
+  .cal summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; }
+  .calhead { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 8px; }
+  .calhead span { font-weight: 600; }
+  button.nav { width: 44px; margin: 0; padding: 6px 0; font-size: 1.3rem; line-height: 1; color: var(--accent);
+               background: #fff; border: 1px solid #c7c9d1; }
+  button.nav:disabled { color: #c7c9d1; background: #fff; border-color: #eceef3; }
+  .calgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .calgrid .dow { font-size: .75rem; color: var(--muted); text-align: center; padding: 2px 0; }
+  .calgrid button.d { width: auto; min-width: 0; margin: 0; padding: 6px 0 4px; min-height: 46px; color: #202124; background: #fff;
+                      border: 1px solid #eceef3; border-radius: 8px; font-size: .9rem; font-weight: 500;
+                      display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .calgrid button.d.past { color: #b0b3bb; }
+  .calgrid button.d.today { border-color: var(--accent); }
+  .calgrid button.d.sel { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .calgrid .n { font-size: .68rem; font-weight: 700; color: var(--accent); }
+  .calgrid button.d.sel .n { color: #fff; }
+  .calday h3 { font-size: .95rem; margin: 16px 0 6px; color: #202124; }
+  button.pick { margin-top: 12px; padding: 11px; font-size: .95rem; }
+  .calnote { font-size: .85rem; color: var(--muted); margin: 10px 0 0; }
   .testbar { background: #fff6e0; color: #6b5200; text-align: center; padding: 8px; font-size: .9rem; font-weight: 600; }
   .hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
   @media (max-width: 480px) { .row { flex-direction: column; gap: 0; } }
@@ -111,9 +128,16 @@
     <p class="ref" style="margin-top:10px">Questions? Contact a member of the bishopric.</p>
   </div>
 
-  <details class="card upcoming hidden" id="upcomingCard">
-    <summary>Upcoming reservations (next 2 weeks)</summary>
-    <div class="day" id="upcomingList"></div>
+  <details class="card cal hidden" id="calCard" open>
+    <summary>Reservation calendar</summary>
+    <div class="calhead">
+      <button type="button" class="nav" id="calPrev" aria-label="Previous month">‹</button>
+      <span id="calTitle"></span>
+      <button type="button" class="nav" id="calNext" aria-label="Next month">›</button>
+    </div>
+    <div class="calgrid" id="calGrid"></div>
+    <div class="day calday" id="calDay"></div>
+    <p class="calnote">Numbers show how many reservations a day has. Tap a day to see the times and rooms.</p>
   </details>
 
   <div class="card hidden" id="cancelCard">
@@ -224,7 +248,7 @@
   } } };
 
   const cancelToken = new URLSearchParams(location.search).get('cancel');
-  let started = false;
+  let started = false, calStarted = false;
 
   function boot() {
     api('config').then(APP => {
@@ -232,7 +256,7 @@
       if (cancelToken) { startCancel(APP, cancelToken); return; }
       ['guidelines', 'form'].forEach(id => $(id).classList.remove('hidden'));
       if (!started) { started = true; startBooking(APP); }
-      loadUpcoming();
+      if (!calStarted) { calStarted = true; initCalendar(); } else { refreshCalendar(); }
     }).catch(e => {
       if (e.locked && cancelToken) { $('loading').classList.add('hidden'); startCancel({ churchName: e.churchName }, cancelToken); return; }
       if (e.locked) { lockPage(e.locked, e.churchName); return; }
@@ -251,7 +275,7 @@
       document.title = churchName + ' – Facility Request';
       $('title').textContent = churchName + ' Facility Request';
     }
-    ['loading', 'guidelines', 'upcomingCard', 'form', 'done'].forEach(id => $(id).classList.add('hidden'));
+    ['loading', 'guidelines', 'calCard', 'form', 'done'].forEach(id => $(id).classList.add('hidden'));
     $('codeCard').classList.remove('hidden');
     const msgs = {
       wrong: 'That code didn\'t work. Please check it and try again. If the code recently changed, enter the new one.',
@@ -273,27 +297,101 @@
     boot();
   });
 
-  // ---------------------------------------------------------------- upcoming reservations
-  function loadUpcoming() {
-    api('upcoming').then(items => {
-      const box = $('upcomingList'); box.innerHTML = '';
-      if (!items.length) { box.textContent = 'Nothing is reserved in the next two weeks.'; }
-      let day = '', ul = null;
-      items.forEach(it => {
-        if (it.day !== day) {
-          day = it.day;
-          const h = document.createElement('h3'); h.textContent = day; box.appendChild(h);
-          ul = document.createElement('ul'); box.appendChild(ul);
-        }
-        const li = document.createElement('li');
-        const t = document.createElement('span'); t.className = 't'; t.textContent = it.when;
-        const s = document.createElement('span'); s.textContent = it.spaces;
-        li.appendChild(t); li.appendChild(s);
-        if (it.pending) { const p = document.createElement('span'); p.className = 'pending'; p.textContent = 'pending'; li.appendChild(p); }
-        ul.appendChild(li);
+  // ---------------------------------------------------------------- reservation calendar
+  // Times and rooms only, fetched month by month through the same code-protected connection.
+  const calCache = {};
+  let calY = 0, calM = 0, calSel = '';
+  const pad = n => String(n).padStart(2, '0');
+  const ymKey = (y, m) => y + '-' + pad(m + 1);
+  const monthIndex = (y, m) => y * 12 + m;
+  function localToday() { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+
+  function initCalendar() {
+    const t = new Date(); calY = t.getFullYear(); calM = t.getMonth();
+    $('calPrev').addEventListener('click', () => shiftMonth(-1));
+    $('calNext').addEventListener('click', () => shiftMonth(1));
+    $('calCard').classList.remove('hidden');
+    renderMonth();
+  }
+
+  function refreshCalendar() {
+    Object.keys(calCache).forEach(k => delete calCache[k]);
+    $('calCard').classList.remove('hidden');
+    renderMonth();
+  }
+
+  function shiftMonth(d) {
+    calM += d;
+    if (calM < 0) { calM = 11; calY--; }
+    if (calM > 11) { calM = 0; calY++; }
+    renderMonth();
+  }
+
+  function renderMonth() {
+    const key = ymKey(calY, calM), t = new Date(), now = monthIndex(t.getFullYear(), t.getMonth()), here = monthIndex(calY, calM);
+    $('calTitle').textContent = new Date(calY, calM, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    $('calPrev').disabled = here <= now;
+    $('calNext').disabled = here >= now + 12;
+    drawGrid(calCache[key]);
+    if (!calCache[key]) {
+      api('month', [key]).then(items => {
+        calCache[key] = items;
+        if (key === ymKey(calY, calM)) drawGrid(items);
+      }).catch(e => { if (e.locked) lockPage(e.locked); });
+    }
+  }
+
+  function drawGrid(items) {
+    const grid = $('calGrid'); grid.innerHTML = '';
+    ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(d => { const el = document.createElement('div'); el.className = 'dow'; el.textContent = d; grid.appendChild(el); });
+    const first = new Date(calY, calM, 1).getDay(), days = new Date(calY, calM + 1, 0).getDate(), today = localToday();
+    for (let i = 0; i < first; i++) grid.appendChild(document.createElement('div'));
+    const counts = {};
+    (items || []).forEach(it => { counts[it.date] = (counts[it.date] || 0) + 1; });
+    for (let d = 1; d <= days; d++) {
+      const ds = ymKey(calY, calM) + '-' + pad(d);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'd' + (ds < today ? ' past' : '') + (ds === today ? ' today' : '') + (ds === calSel ? ' sel' : '');
+      const num = document.createElement('span'); num.textContent = d; b.appendChild(num);
+      const c = counts[ds] || 0;
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = c ? String(c) : '\u00a0'; b.appendChild(n);
+      b.setAttribute('aria-label', d + (c ? ', ' + c + (c === 1 ? ' reservation' : ' reservations') : ', nothing reserved'));
+      b.addEventListener('click', () => { calSel = ds; drawGrid(calCache[ymKey(calY, calM)]); });
+      grid.appendChild(b);
+    }
+    const box = $('calDay');
+    if (calSel && calSel.indexOf(ymKey(calY, calM)) === 0) { showDay(calSel, items); } else { box.innerHTML = ''; }
+  }
+
+  function showDay(ds, items) {
+    const box = $('calDay'); box.innerHTML = '';
+    const p = ds.split('-').map(Number);
+    const h = document.createElement('h3');
+    h.textContent = new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    box.appendChild(h);
+    if (!items) { const w = document.createElement('p'); w.className = 'muted'; w.textContent = 'Loading…'; box.appendChild(w); return; }
+    const list = items.filter(it => it.date === ds);
+    const ul = document.createElement('ul');
+    if (!list.length) { const li = document.createElement('li'); li.textContent = 'Nothing reserved yet. The whole building is open.'; ul.appendChild(li); }
+    list.forEach(it => {
+      const li = document.createElement('li');
+      const t = document.createElement('span'); t.className = 't'; t.textContent = it.when;
+      const s = document.createElement('span'); s.textContent = it.spaces;
+      li.appendChild(t); li.appendChild(s);
+      if (it.pending) { const pd = document.createElement('span'); pd.className = 'pending'; pd.textContent = 'pending'; li.appendChild(pd); }
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    if (ds >= localToday()) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.textContent = 'Request a time on this day';
+      b.addEventListener('click', () => {
+        $('date').value = ds;
+        $('date').dispatchEvent(new Event('change'));
+        $('form').scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
-      $('upcomingCard').classList.remove('hidden');
-    }).catch(e => { if (e.locked) lockPage(e.locked); });
+      box.appendChild(b);
+    }
   }
 
   // ---------------------------------------------------------------- cancel a reservation
@@ -557,7 +655,7 @@
         if (r.ok) {
           $('form').classList.add('hidden');
           $('done').classList.remove('hidden');
-          loadUpcoming();
+          refreshCalendar();
           $('doneTitle').textContent = r.status === 'Pending' ? 'Request received' : 'You\'re booked!';
           $('doneMsg').textContent = (r.status === 'Pending'
             ? 'We\'ve placed a hold on the calendar for ' + r.when + '. We\'ll email you once it has been reviewed.'
