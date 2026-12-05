@@ -13,5 +13,8 @@ The booking page for reserving all or part of the meetinghouse, served by GitHub
 - Change wording or layout in `index.html`, then commit. GitHub Pages updates in a minute or two.
 - Keep the `API_URL` line pointing at the Apps Script `/exec` link.
 - Room names, admin emails, approval and limits live in the Apps Script project's `CONFIG`, not here.
+- The page asks for a ward access code (Apps Script > Project Settings > Script Properties > `ACCESS_CODE`).
+  Change or remove it there; no redeploy needed.
+- `test/` is a copy of the page wired to a separate test deployment, for trying changes before they go live.
 
 No private data is stored in this repository.

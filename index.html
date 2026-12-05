@@ -67,6 +67,26 @@
   .guidelines li { margin: 8px 0; }
   .guidelines p { margin: 0; }
   .guidelines .ref { color: var(--muted); font-size: .9rem; }
+  .cal summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; }
+  .calhead { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 8px; }
+  .calhead span { font-weight: 600; }
+  button.nav { width: 44px; margin: 0; padding: 6px 0; font-size: 1.3rem; line-height: 1; color: var(--accent);
+               background: #fff; border: 1px solid #c7c9d1; }
+  button.nav:disabled { color: #c7c9d1; background: #fff; border-color: #eceef3; }
+  .calgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .calgrid .dow { font-size: .75rem; color: var(--muted); text-align: center; padding: 2px 0; }
+  .calgrid button.d { width: auto; min-width: 0; margin: 0; padding: 6px 0 4px; min-height: 46px; color: #202124; background: #fff;
+                      border: 1px solid #eceef3; border-radius: 8px; font-size: .9rem; font-weight: 500;
+                      display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .calgrid button.d.past { color: #b0b3bb; }
+  .calgrid button.d.today { border-color: var(--accent); }
+  .calgrid button.d.sel { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .calgrid .n { font-size: .68rem; font-weight: 700; color: var(--accent); }
+  .calgrid button.d.sel .n { color: #fff; }
+  .calday h3 { font-size: .95rem; margin: 16px 0 6px; color: #202124; }
+  button.pick { margin-top: 12px; padding: 11px; font-size: .95rem; }
+  .calnote { font-size: .85rem; color: var(--muted); margin: 10px 0 0; }
+  .testbar { background: #fff6e0; color: #6b5200; text-align: center; padding: 8px; font-size: .9rem; font-weight: 600; }
   .hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
   @media (max-width: 480px) { .row { flex-direction: column; gap: 0; } }
 </style>
@@ -76,10 +96,20 @@
   <div class="card">
     <h1 id="title">Facility Request</h1>
     <p class="lead" id="lead"></p>
-    <p class="muted" style="margin:10px 0 0"><a id="calLink" href="#" target="_blank" rel="noopener">View the full reservation calendar</a></p>
   </div>
 
   <div class="card" id="loading">Loading…</div>
+
+  <div class="card hidden" id="codeCard">
+    <h2>Enter the ward access code</h2>
+    <p class="muted">This booking page is for our ward. If you don't have the code, please contact a member of the bishopric.</p>
+    <form id="codeForm" novalidate>
+      <label for="accessCode">Access code</label>
+      <input type="text" id="accessCode" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <button type="submit" id="codeBtn">Continue</button>
+      <div class="error hidden" id="codeError"></div>
+    </form>
+  </div>
 
   <div class="card guidelines hidden" id="guidelines">
     <h2>Before you request</h2>
@@ -96,6 +126,18 @@
     <p>Read the full policies in the <a href="https://www.churchofjesuschrist.org/study/manual/general-handbook/35?lang=eng" target="_blank" rel="noopener">General Handbook, chapter 35</a>, section 35.5, "Policies on Using Church Meetinghouses." Monday nights are covered in <a href="https://www.churchofjesuschrist.org/study/manual/general-handbook/20-activities?lang=eng" target="_blank" rel="noopener">section 20.5.3</a>.</p>
     <p class="ref" style="margin-top:10px">Questions? Contact a member of the bishopric.</p>
   </div>
+
+  <details class="card cal hidden" id="calCard" open>
+    <summary>Reservation calendar</summary>
+    <div class="calhead">
+      <button type="button" class="nav" id="calPrev" aria-label="Previous month">‹</button>
+      <span id="calTitle"></span>
+      <button type="button" class="nav" id="calNext" aria-label="Next month">›</button>
+    </div>
+    <div class="calgrid" id="calGrid"></div>
+    <div class="day calday" id="calDay"></div>
+    <p class="calnote">Numbers show how many reservations a day has. Tap a day to see the times and rooms.</p>
+  </details>
 
   <div class="card hidden" id="cancelCard">
     <div id="cancelBody"></div>
@@ -176,10 +218,19 @@
 
   // Talks to the Apps Script without sending any Google sign-in (credentials: 'omit'),
   // so being signed into several Google accounts can't break the page.
+  const CODE_KEY = 'mqtward-access-code';
+  let ACCESS = '';
+  try { ACCESS = localStorage.getItem(CODE_KEY) || ''; } catch (e) {}
+  function saveCode(c) { try { if (c) localStorage.setItem(CODE_KEY, c); else localStorage.removeItem(CODE_KEY); } catch (e) {} }
+
   function api(fn, args) {
-    return fetch(API_URL, { method: 'POST', credentials: 'omit', body: JSON.stringify({ fn: fn, args: args || [] }) })
+    return fetch(API_URL, { method: 'POST', credentials: 'omit', body: JSON.stringify({ fn: fn, args: args || [], code: ACCESS }) })
       .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(r => { if (!r || r.error) throw new Error((r && r.error) || 'No response'); return r.result; });
+      .then(r => {
+        if (r && r.locked) { const e = new Error('locked'); e.locked = r.locked; e.churchName = r.churchName; throw e; }
+        if (!r || r.error) throw new Error((r && r.error) || 'No response');
+        return r.result;
+      });
   }
 
   // Same calling style the page used inside Apps Script, now over the web.
@@ -190,19 +241,157 @@
       withFailureHandler(f) { fail = f; return runner; },
     };
     ['getDaySchedule', 'checkAvailability', 'submitRequest', 'cancelInfo', 'cancelByToken'].forEach(fn => {
-      runner[fn] = (...args) => { api(fn, args).then(r => ok(r), e => fail(e)); };
+      runner[fn] = (...args) => { api(fn, args).then(r => ok(r), e => { if (e.locked) { lockPage(e.locked); } else { fail(e); } }); };
     });
     return runner;
   } } };
 
   const cancelToken = new URLSearchParams(location.search).get('cancel');
-  api('config').then(APP => {
-    $('loading').classList.add('hidden');
-    if (cancelToken) { startCancel(APP, cancelToken); }
-    else { $('guidelines').classList.remove('hidden'); $('form').classList.remove('hidden'); startBooking(APP); }
-  }).catch(() => {
-    $('loading').textContent = 'Sorry, the booking page couldn\'t load. Please refresh, or contact the church office.';
+  let started = false, calStarted = false;
+
+  function boot() {
+    api('config').then(APP => {
+      ['loading', 'codeCard'].forEach(id => $(id).classList.add('hidden'));
+      if (cancelToken) { startCancel(APP, cancelToken); return; }
+      ['guidelines', 'form'].forEach(id => $(id).classList.remove('hidden'));
+      if (!started) { started = true; startBooking(APP); }
+      if (!calStarted) { calStarted = true; initCalendar(); } else { refreshCalendar(); }
+    }).catch(e => {
+      if (e.locked && cancelToken) { $('loading').classList.add('hidden'); startCancel({ churchName: e.churchName }, cancelToken); return; }
+      if (e.locked) { lockPage(e.locked, e.churchName); return; }
+      $('loading').classList.remove('hidden');
+      $('loading').textContent = 'Sorry, the booking page couldn\'t load. Please refresh, or contact the church office.';
+      resetCodeButton();
+    });
+  }
+  boot();
+
+  // ---------------------------------------------------------------- access code
+  function resetCodeButton() { $('codeBtn').disabled = false; $('codeBtn').textContent = 'Continue'; }
+
+  function lockPage(reason, churchName) {
+    if (churchName) {
+      document.title = churchName + ' – Facility Request';
+      $('title').textContent = churchName + ' Facility Request';
+    }
+    ['loading', 'guidelines', 'calCard', 'form', 'done'].forEach(id => $(id).classList.add('hidden'));
+    $('codeCard').classList.remove('hidden');
+    const msgs = {
+      wrong: 'That code didn\'t work. Please check it and try again. If the code recently changed, enter the new one.',
+      paused: 'Too many incorrect codes were entered recently. Please try again in 15 minutes.',
+    };
+    const err = $('codeError');
+    if (msgs[reason]) { err.textContent = msgs[reason]; err.classList.remove('hidden'); } else { err.classList.add('hidden'); }
+    if (reason === 'wrong') saveCode('');
+    resetCodeButton();
+    $('accessCode').focus();
+  }
+
+  $('codeForm').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const c = $('accessCode').value.trim();
+    if (!c) { $('codeError').textContent = 'Please enter the access code.'; $('codeError').classList.remove('hidden'); return; }
+    ACCESS = c; saveCode(c);
+    $('codeBtn').disabled = true; $('codeBtn').textContent = 'Checking…';
+    boot();
   });
+
+  // ---------------------------------------------------------------- reservation calendar
+  // Times and rooms only, fetched month by month through the same code-protected connection.
+  const calCache = {};
+  let calY = 0, calM = 0, calSel = '';
+  const pad = n => String(n).padStart(2, '0');
+  const ymKey = (y, m) => y + '-' + pad(m + 1);
+  const monthIndex = (y, m) => y * 12 + m;
+  function localToday() { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+
+  function initCalendar() {
+    const t = new Date(); calY = t.getFullYear(); calM = t.getMonth();
+    $('calPrev').addEventListener('click', () => shiftMonth(-1));
+    $('calNext').addEventListener('click', () => shiftMonth(1));
+    $('calCard').classList.remove('hidden');
+    renderMonth();
+  }
+
+  function refreshCalendar() {
+    Object.keys(calCache).forEach(k => delete calCache[k]);
+    $('calCard').classList.remove('hidden');
+    renderMonth();
+  }
+
+  function shiftMonth(d) {
+    calM += d;
+    if (calM < 0) { calM = 11; calY--; }
+    if (calM > 11) { calM = 0; calY++; }
+    renderMonth();
+  }
+
+  function renderMonth() {
+    const key = ymKey(calY, calM), t = new Date(), now = monthIndex(t.getFullYear(), t.getMonth()), here = monthIndex(calY, calM);
+    $('calTitle').textContent = new Date(calY, calM, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    $('calPrev').disabled = here <= now;
+    $('calNext').disabled = here >= now + 12;
+    drawGrid(calCache[key]);
+    if (!calCache[key]) {
+      api('month', [key]).then(items => {
+        calCache[key] = items;
+        if (key === ymKey(calY, calM)) drawGrid(items);
+      }).catch(e => { if (e.locked) lockPage(e.locked); });
+    }
+  }
+
+  function drawGrid(items) {
+    const grid = $('calGrid'); grid.innerHTML = '';
+    ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(d => { const el = document.createElement('div'); el.className = 'dow'; el.textContent = d; grid.appendChild(el); });
+    const first = new Date(calY, calM, 1).getDay(), days = new Date(calY, calM + 1, 0).getDate(), today = localToday();
+    for (let i = 0; i < first; i++) grid.appendChild(document.createElement('div'));
+    const counts = {};
+    (items || []).forEach(it => { counts[it.date] = (counts[it.date] || 0) + 1; });
+    for (let d = 1; d <= days; d++) {
+      const ds = ymKey(calY, calM) + '-' + pad(d);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'd' + (ds < today ? ' past' : '') + (ds === today ? ' today' : '') + (ds === calSel ? ' sel' : '');
+      const num = document.createElement('span'); num.textContent = d; b.appendChild(num);
+      const c = counts[ds] || 0;
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = c ? String(c) : '\u00a0'; b.appendChild(n);
+      b.setAttribute('aria-label', d + (c ? ', ' + c + (c === 1 ? ' reservation' : ' reservations') : ', nothing reserved'));
+      b.addEventListener('click', () => { calSel = ds; drawGrid(calCache[ymKey(calY, calM)]); });
+      grid.appendChild(b);
+    }
+    const box = $('calDay');
+    if (calSel && calSel.indexOf(ymKey(calY, calM)) === 0) { showDay(calSel, items); } else { box.innerHTML = ''; }
+  }
+
+  function showDay(ds, items) {
+    const box = $('calDay'); box.innerHTML = '';
+    const p = ds.split('-').map(Number);
+    const h = document.createElement('h3');
+    h.textContent = new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    box.appendChild(h);
+    if (!items) { const w = document.createElement('p'); w.className = 'muted'; w.textContent = 'Loading…'; box.appendChild(w); return; }
+    const list = items.filter(it => it.date === ds);
+    const ul = document.createElement('ul');
+    if (!list.length) { const li = document.createElement('li'); li.textContent = 'Nothing reserved yet. The whole building is open.'; ul.appendChild(li); }
+    list.forEach(it => {
+      const li = document.createElement('li');
+      const t = document.createElement('span'); t.className = 't'; t.textContent = it.when;
+      const s = document.createElement('span'); s.textContent = it.spaces;
+      li.appendChild(t); li.appendChild(s);
+      if (it.pending) { const pd = document.createElement('span'); pd.className = 'pending'; pd.textContent = 'pending'; li.appendChild(pd); }
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    if (ds >= localToday()) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.textContent = 'Request a time on this day';
+      b.addEventListener('click', () => {
+        $('date').value = ds;
+        $('date').dispatchEvent(new Event('change'));
+        $('form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      box.appendChild(b);
+    }
+  }
 
   // ---------------------------------------------------------------- cancel a reservation
   function msg(kind, text) { const p = document.createElement('p'); p.className = 'msg ' + kind; p.textContent = text; return p; }
@@ -211,7 +400,6 @@
     document.title = APP.churchName + ' – Cancel Reservation';
     $('title').textContent = 'Cancel reservation';
     $('lead').textContent = APP.churchName;
-    $('calLink').href = APP.calendarLink;
     $('cancelCard').classList.remove('hidden');
     const body = $('cancelBody');
     body.textContent = 'Looking up your reservation…';
@@ -262,7 +450,6 @@
   $('title').textContent = APP.churchName + ' Facility Request';
   $('lead').textContent = 'Request all or part of the building. Availability is checked as you go' +
     (APP.requireApproval ? '; requests are reviewed before they are confirmed.' : '.');
-  $('calLink').href = APP.calendarLink;
 
   const minDay = new Date(); minDay.setDate(minDay.getDate() + APP.minNoticeDays);
   $('date').min = minDay.getFullYear() + '-' + String(minDay.getMonth() + 1).padStart(2, '0') + '-' + String(minDay.getDate()).padStart(2, '0');
@@ -467,6 +654,7 @@
         if (r.ok) {
           $('form').classList.add('hidden');
           $('done').classList.remove('hidden');
+          refreshCalendar();
           $('doneTitle').textContent = r.status === 'Pending' ? 'Request received' : 'You\'re booked!';
           $('doneMsg').textContent = (r.status === 'Pending'
             ? 'We\'ve placed a hold on the calendar for ' + r.when + '. We\'ll email you once it has been reviewed.'
